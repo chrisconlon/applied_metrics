@@ -1,0 +1,12 @@
+\begin{tabular}{lccc}\toprule
+Estimator of the income effect (truth $= 1.0$) & Mean & SD & RMSE \\ \midrule
+\multicolumn{4}{l}{\textit{Errors bivariate normal (the model is right)}}\\
+\quad OLS on open stores & 0.792 & 0.042 & 0.213 \\
+\quad Heckman, no exclusion & 1.000 & 0.406 & 0.405 \\
+\quad Heckman, permit delay excluded & 1.002 & 0.054 & 0.054 \\
+\midrule
+\multicolumn{4}{l}{\textit{Errors skewed (same correlation; normality fails)}}\\
+\quad OLS on open stores & 0.711 & 0.068 & 0.297 \\
+\quad Heckman, no exclusion & 1.488 & 0.556 & 0.739 \\
+\quad Heckman, permit delay excluded & 1.007 & 0.070 & 0.070 \\
+\bottomrule\end{tabular}

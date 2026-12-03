@@ -19,13 +19,12 @@
 \frametitle{Binary Choice: Overview}
 Many problems we are interested in look at discrete rather than continuous outcomes:
 \begin{itemize}
-\item Entering a Market/Opening a Store
-\item Working or not
-\item Being married or not
-\item Exporting to another country or not
-\item Going to college or not
-\item Smoking or not
-\item etc.
+\item A subscriber cancels this month or not (churn)
+\item A user clicks the ad, or buys after the email
+\item A borrower defaults; a loan application is denied
+\item A firm switches auditors, restates earnings, or receives a going-concern opinion
+\item A firm enters a market, adopts a technology, or exports
+\item A user adopts a new feature or platform
 \end{itemize}
 \end{frame}
 
@@ -173,6 +172,7 @@ So $\beta_1$ represents the average change in probability that $Y=1$ for a unit 
 \end{frame}
 
 \begin{frame}{Results}
+Two regressors only (payment-to-income and race); the full specification later gives a much smaller race coefficient.
 \begin{align*}
 \widehat{deny_i}= -.091 &+ .559 \cdot \text{P/I ratio}& + \alert{.177 \cdot \text{black}} \\
 (.029)&( .089) & (.025)\\
@@ -206,6 +206,46 @@ Some desirable properties:
 \begin{center}
 \includegraphics[width=5in]{resources/probit.pdf}
 \end{center}
+\end{frame}
+
+
+\begin{frame}
+\frametitle{Latent Variables / Limited Dependent Variables}
+An alternative way to think about this problem is that there is a continuously distributed $Y^{*}$ that we as the econometrician don't observe.
+\begin{align*}
+Y_i =
+\begin{cases}
+1 \mbox{ if } Y_i^{*} >0 \\
+0 \mbox{ if } Y_i^{*} \leq 0
+\end{cases}
+\end{align*}
+\begin{itemize}
+\item Instead we only see whether $Y^{*}$ exceeds some threshold (in this case $0$).
+\item We can think about $Y^{*}$ as a \alert{latent variable}.
+\item This is where the $S$-shaped curves come from. Next: it delivers the probit and the logit.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}
+\frametitle{Latent Variables: Where $F$ Comes From}
+\small
+Write the latent variable as a linear index plus an error with a symmetric CDF $F$:
+\begin{align*}
+Y_i^{*} = X_i\beta + \varepsilon_i, \qquad Y_i = 1\left[Y_i^{*} > 0\right]
+\end{align*}
+Then
+\begin{align*}
+\Pr(Y_i = 1 \mid X_i) = \Pr(\varepsilon_i > -X_i\beta) = 1 - F(-X_i\beta) = F(X_i\beta)
+\end{align*}
+\begin{itemize}
+\item $\varepsilon_i \sim \mathcal{N}(0,1)$ gives the \alert{probit}; $\varepsilon_i$ standard logistic gives the \alert{logit}.
+\item \alert{Only the scale of $\beta$ relative to $\varepsilon$ is identified}: $Y^{*}$ and $cY^{*} = X(c\beta) + c\varepsilon$
+produce the same $Y$ for any $c>0$. So we normalize: $\Var(\varepsilon)=1$ (probit), $\pi^2/3$ (logit).
+The threshold $0$ is also a normalization, absorbed by the intercept.
+\item The logit error has SD $\pi/\sqrt{3} \approx 1.81$, so $\beta_{logit} \approx 1.81\,\beta_{probit}$.
+Fatter logistic tails make the ratio vary (HMDA: 1.79--1.95; Amemiya suggested 1.6).
+\end{itemize}
 \end{frame}
 
 
@@ -290,7 +330,7 @@ Has some nice properties:
 \begin{column}{0.52\textwidth}
 \begin{itemize}
     \item We cannot compare parameter estimates across specifications
-    \item Rule of thumb: $\beta_{logit} \approx  1.81 \cdot \beta_{probit}$ (why? see latent variables below)
+    \item Rule of thumb: $\beta_{logit} \approx  1.81 \cdot \beta_{probit}$ (why? the latent-variable scale normalization)
     \item It is better to compare marginal effects $\frac{\partial \Pr(Y_i=1 \mid X)}{\partial x_k}$
     \item For LPM these are constant $\beta_k$, for logit/probit they depend on $X_i \beta$.
 \end{itemize}
@@ -361,6 +401,23 @@ Derivative AME, $\frac{1}{N}\sum_i f(Z_i)\beta_k$ & 0.081 & 0.054 & 0.050 \\
 \end{frame}
 
 
+\begin{frame}{Ground truth: simulated subscription churn}
+\small
+$5{,}000$ subscribers; $28\%$ churn. Truth is a logit: $\Pr(\text{churn}) = \Lambda(-1.6 + 0.9\,\text{price} - 0.7\,\text{usage} + 0.3\,\text{short tenure})$,
+where price $= 1$ if the subscriber saw a price increase.
+\begin{center}
+\footnotesize
+\input{tab_churn.tex}
+\end{center}
+\begin{itemize}
+	\item Coefficients are on three scales (probit $\approx$ logit$/1.7$; LPM in probability units). Do not compare them.
+	\item The \alert{AMEs} agree with each other and with the truth, even the LPM's. For an average effect, with
+	probabilities mostly away from 0 and 1, the LPM is fine. The link function matters for predictions in the tails
+	and for subgroups with very high or low baseline risk.
+\end{itemize}
+\end{frame}
+
+
 \begin{frame}{Predicted Effects}
 \begin{center}
 \includegraphics[height=0.9\textheight]{resources/predicted_effects.pdf}
@@ -378,48 +435,6 @@ Derivative AME, $\frac{1}{N}\sum_i f(Z_i)\beta_k$ & 0.081 & 0.054 & 0.050 \\
 % \includegraphics[width=2.5in]{resources/hmda3a.pdf}\\
 % \end{center}
 % \end{frame}
-
-\begin{frame}
-\frametitle{Latent Variables / Limited Dependent Variables}
-An alternative way to think about this problem is that there is a continuously distributed $Y^{*}$ that we as the econometrician don't observe.
-\begin{align*}
-Y_i =
-\begin{cases}
-1 \mbox{ if } Y_i^{*} >0 \\
-0 \mbox{ if } Y_i^{*} \leq 0
-\end{cases}
-\end{align*}
-\begin{itemize}
-\item Instead we only see whether $Y^{*}$ exceeds some threshold (in this case $0$).
-\item We can think about $Y^{*}$ as a \alert{latent variable}.
-\item Sometimes you will see this description in the literature. Next: it delivers exactly the models above.
-\end{itemize}
-\end{frame}
-
-
-\begin{frame}
-\frametitle{Latent Variables: Where $F$ Comes From}
-\small
-Write the latent variable as a linear index plus an error with a symmetric CDF $F$:
-\begin{align*}
-Y_i^{*} = X_i\beta + \varepsilon_i, \qquad Y_i = 1\left[Y_i^{*} > 0\right]
-\end{align*}
-Then
-\begin{align*}
-\Pr(Y_i = 1 \mid X_i) = \Pr(\varepsilon_i > -X_i\beta) = 1 - F(-X_i\beta) = F(X_i\beta)
-\end{align*}
-\begin{itemize}
-\item $\varepsilon_i \sim \mathcal{N}(0,1)$ gives the \alert{probit}; $\varepsilon_i$ standard logistic gives the \alert{logit}.
-\item \alert{Only the scale of $\beta$ relative to $\varepsilon$ is identified}: $Y^{*}$ and $cY^{*} = X(c\beta) + c\varepsilon$
-produce the same $Y$ for any $c>0$. So we normalize: $\Var(\varepsilon)=1$ (probit), $\pi^2/3$ (logit).
-The threshold $0$ is also a normalization, absorbed by the intercept.
-\item The logit error has SD $\pi/\sqrt{3} \approx 1.81$, so $\beta_{logit} \approx 1.81\,\beta_{probit}$.
-Fatter logistic tails make the ratio vary (HMDA: 1.79--1.95; Amemiya suggested 1.6).
-\end{itemize}
-\end{frame}
-
-
-
 
 \begin{frame}
 \frametitle{What does software do?}
@@ -602,6 +617,26 @@ Hard to show but this is \alert{negative definite} too.
 \end{itemize}
 \end{frame}
 
+\begin{frame}{Fixed effects in a logit: the incidental parameters problem}
+\small
+Panel of customers $\times$ periods, customer effect $\alpha_i$ correlated with $x$:
+$\Pr(y_{it} = 1) = \Lambda(\alpha_i + \beta x_{it})$. Truth $\beta = 1$; $500$ customers, $100$ draws.
+\begin{center}
+\footnotesize
+\input{tab_felogit.tex}
+\end{center}
+\begin{itemize}
+	\item Customer dummies in a logit (\texttt{feglm(y \textasciitilde{} x | id)}) estimate each $\alpha_i$ from $T$ observations.
+	That error never vanishes with fixed $T$ and it contaminates $\hat\beta$: at $T = 2$, exactly double
+	(Neyman--Scott 1948; Abrevaya 1997). Linear models difference the dummies away; nonlinear ones cannot.
+	\item \alert{Conditional logit} (Chamberlain 1980) conditions on $\sum_t y_{it}$ and removes $\alpha_i$: consistent for
+	$\beta$, but no $\alpha_i$, so no effects on probabilities (\texttt{survival::clogit}).
+	\item In practice: the \alert{LPM with fixed effects} for average effects, or a long panel, where the bias is small and
+	correctable (Fern\'andez-Val and Weidner 2016). Poisson FE does not have this problem (Session 13).
+\end{itemize}
+\end{frame}
+
+
 \begin{frame}
 \frametitle{Goodness of Fit \#1: Pseudo $R^2$}
 How well does the model fit the data?
@@ -624,7 +659,7 @@ How well does the model fit the data?
 \item Predict either $\hat{y}_i = 1$ or $\hat{y}_i = 0$ for each observation.
 \item Predict $\hat{y}_i =1$ if $\Pr(y_i = 1 | X_i =x) \geq 0.5$, i.e., $F(X_i \hat{\beta}) \geq 0.5$.
 \item Imagine four cells Prediction: $\{Success, Failure\}$, Outcome $\{Success, Failure\}$
-\item Can construct this using the R package \texttt{caret} and command \texttt{confusionMatrix()}.
+\item In R: \texttt{table(predicted = p\_hat >= 0.5, actual = y)}. No package needed.
 \end{itemize}
 \end{frame}
 
@@ -637,6 +672,22 @@ How well does the model fit the data?
 
 
 
+\begin{frame}{The 0.5 threshold and the base rate}
+\small
+The logit fitted to the churn data (true model, nothing wrong with it), classified two ways:
+\begin{center}
+\input{tab_confusion.tex}
+\end{center}
+\begin{itemize}
+	\item At $0.5$ the model flags few churners: only subscribers with predicted risk above one half, and with a $28\%$
+	base rate there are not many. Accuracy looks fine because ``nobody churns'' is already $72\%$ accurate.
+	\item Accuracy is the wrong scorecard when classes are unbalanced. Report TPR and FPR (or precision and recall).
+	\item The right threshold is a \alert{business decision}, not a statistical one: flag a subscriber for a retention
+	offer if $\hat p \times (\text{value saved}) > \text{cost of the offer}$. The probability model's job is to get $\hat p$ right.
+\end{itemize}
+\end{frame}
+
+
 \begin{frame}{ROC Curve / AUC}
 \begin{center}
 \includegraphics[width=2.5in]{resources/roc_curve.png}\\
@@ -645,6 +696,39 @@ How well does the model fit the data?
 \item At each classification threshold calculate both \alert{True Positive Rate} and \alert{False Positive Rate}.
 \item AUC is the area under the curve
 \end{itemize}
+\end{frame}
+
+
+\begin{frame}[fragile]{In practice}
+\begin{lstlisting}
+library(fixest); library(marginaleffects)
+f   <- churn ~ price + usage + short
+lpm <- feols(f, d, vcov = "hetero")
+pro <- feglm(f, d, family = binomial("probit"))
+lgt <- feglm(f, d, family = binomial("logit"))
+etable(lpm, pro, lgt)                 # coefficients: three scales
+avg_slopes(lgt)                       # AMEs; 0/1 regressors get the discrete change
+avg_slopes(lgt, variables = "price", by = "short")   # AMEs by subgroup
+\end{lstlisting}
+\begin{lstlisting}[language=Python]
+import pyfixest as pf
+lgt = pf.feglm("churn ~ price + usage + short", data=d, family="logit")
+# statsmodels: smf.logit(...).fit().get_margeff(at="overall") gives AMEs
+\end{lstlisting}
+\begin{itemize}
+	\item \texttt{feglm} reports IID (Hessian) standard errors by default; add \texttt{vcov = "hetero"} or a cluster.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Workbook time}
+\texttt{Fall/L6 - Maximum Likelihood/inclass\_session12.Rmd}, Part 2:
+\begin{enumerate}
+	\item Write the logit log likelihood yourself, maximize it with \texttt{optim}, and match \texttt{feglm}.
+	\item Make churn rare (5\%) and compare LPM and logit AMEs for low- and high-risk subscribers.
+	\item Pick the retention-offer threshold from a cost-benefit rule and build its confusion matrix.
+	\item Fixed effects: rerun the incidental-parameters experiment at $T = 3$.
+\end{enumerate}
 \end{frame}
 
 

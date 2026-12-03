@@ -1,0 +1,222 @@
+---
+title: "In-Class Session 12: Maximum Likelihood, Binary Choice, and Selection"
+author: "Econometrics I"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE, fig.width = 7, fig.height = 4)
+library(fixest)
+library(marginaleffects)
+library(sampleSelection)
+library(survival)   # ships with R; clogit
+set.seed(12)
+```
+
+This notebook reproduces the simulations behind Lectures 12a, 12b, and 12c (the slides use
+`mle_sims.R` and `selection_sims.R`) and leaves you problems in each part. All data are
+simulated, so we always know the truth.
+
+# Part 1: Maximum likelihood by hand
+
+## Reproduce: arrivals at a store
+
+The gap between customer arrivals is exponential with rate $\lambda_i = \exp(\beta_0 + \beta_1 \text{rush}_i)$:
+$0.5$ arrivals per minute off-peak, about $1.1$ in rush hour.
+
+```{r}
+sim_arrivals <- function(n = 500, b = c(log(0.5), 0.8), shape = Inf) {
+  rush <- rbinom(n, 1, 0.3)
+  lam <- exp(b[1] + b[2] * rush)
+  # shape = Inf: exponential. Finite shape: gamma gaps with the same mean, overdispersed.
+  y <- if (is.infinite(shape)) rexp(n, lam) else rgamma(n, shape = shape, rate = shape * lam)
+  data.frame(y, rush)
+}
+d1 <- sim_arrivals()
+```
+
+The log likelihood is $\ell(\beta) = \sum_i [x_i'\beta - e^{x_i'\beta} y_i]$. Hand `optim` the
+*negative* log likelihood:
+
+```{r}
+X <- cbind(1, d1$rush)
+nll <- function(b, y, X) -sum(X %*% b - exp(X %*% b) * y)
+fit <- optim(c(0, 0), nll, y = d1$y, X = X, method = "BFGS", hessian = TRUE)
+b_hat <- fit$par
+b_hat                                   # truth: log(0.5) = -0.693, 0.8
+```
+
+Standard errors. `fit$hessian` is the Hessian of the *negative* log likelihood, so its inverse is
+the variance. The sandwich uses the scores $s_i = x_i (1 - \lambda_i y_i)$:
+
+```{r}
+se_hess <- sqrt(diag(solve(fit$hessian)))
+lam_hat <- exp(X %*% b_hat)
+S <- X * as.vector(1 - lam_hat * d1$y)                  # n x 2 matrix of scores
+Hinv <- solve(fit$hessian)
+se_sand <- sqrt(diag(Hinv %*% crossprod(S) %*% Hinv))
+rbind(se_hess, se_sand)
+```
+
+Likelihood-ratio test of "rush hour does not matter" ($\beta_1 = 0$). Under the restriction the
+MLE is $\hat\beta_0 = -\ln \bar y$:
+
+```{r}
+ll_u <- -fit$value
+ll_r <- -nll(c(-log(mean(d1$y)), 0), d1$y, X)
+LR <- 2 * (ll_u - ll_r)
+c(LR = LR, p = pchisq(LR, df = 1, lower.tail = FALSE), wald_z = b_hat[2] / se_hess[2])
+```
+
+Check: `fepois`-style software does not fit this model, but `glm` with a Gamma family and log
+link has the same mean equation. (Why might its standard errors differ from yours?)
+
+```{r}
+coef(glm(y ~ rush, data = d1, family = Gamma(link = "log")))   # mean = 1/lambda, so signs flip
+```
+
+# In-class problem 1: when the density is wrong
+
+Re-simulate with `shape = 0.4`: customers differ, so gaps are overdispersed, but the mean is the same.
+
+**(a)** Re-estimate. Is $\hat\beta$ still close to the truth?
+**(b)** Compare Hessian and sandwich standard errors. Then check which is right: repeat the simulation
+500 times and compute the standard deviation of $\hat\beta_1$ across draws.
+**(c)** Is the LR test still valid? What would you report instead?
+
+```{r problem1}
+# your code here
+```
+
+# Part 2: Binary choice
+
+## Reproduce: subscription churn
+
+```{r}
+sim_churn <- function(N = 5000, b0 = -1.6) {
+  price <- rbinom(N, 1, 0.4); usage <- rnorm(N); short <- rbinom(N, 1, 0.5)
+  idx <- function(p) b0 + 0.9 * p - 0.7 * usage + 0.3 * short
+  churn <- rbinom(N, 1, plogis(idx(price)))
+  d <- data.frame(churn, price, usage, short)
+  attr(d, "true_ame_price") <- mean(plogis(idx(1)) - plogis(idx(0)))
+  d
+}
+d2 <- sim_churn()
+mean(d2$churn); attr(d2, "true_ame_price")
+```
+
+The three models and their average marginal effects:
+
+```{r}
+f <- churn ~ price + usage + short
+lpm <- feols(f, d2, vcov = "hetero")
+pro <- feglm(f, d2, family = binomial("probit"))
+lgt <- feglm(f, d2, family = binomial("logit"))
+etable(lpm, pro, lgt)
+rbind(lpm = avg_slopes(lpm, variables = "price")$estimate,
+      probit = avg_slopes(pro, variables = "price")$estimate,
+      logit = avg_slopes(lgt, variables = "price")$estimate)
+```
+
+Confusion matrix at a threshold of 0.5:
+
+```{r}
+p_hat <- fitted(lgt)
+table(predicted = p_hat >= 0.5, actual = d2$churn)
+```
+
+# In-class problem 2: logit by hand, rare events, and thresholds
+
+**(a)** Write the logit log likelihood $\sum_i [y_i \ln \Lambda(x_i'\beta) + (1 - y_i)\ln(1 - \Lambda(x_i'\beta))]$,
+maximize it with `optim`, and match `coef(lgt)`. (Use `plogis(..., log.p = TRUE)` to avoid `log(0)`.)
+**(b)** Make churn rare: `sim_churn(b0 = -3.8)` gives about 5%. Compare LPM and logit AMEs of `price`
+overall and separately for heavy users (`usage > 1`) and light users (`usage < -1`). Where does the LPM go wrong?
+**(c)** A retention offer costs \$10 and keeps a would-be churner worth \$40. Flag a subscriber when
+$\hat p \times 40 > 10$. Build the confusion matrix at that threshold and compare it with 0.5.
+
+```{r problem2}
+# your code here
+```
+
+## Reproduce: fixed effects in a logit
+
+```{r}
+sim_panel <- function(n = 500, TT = 2) {
+  a <- rnorm(n); id <- rep(1:n, each = TT)
+  x <- rnorm(n * TT) + 0.5 * a[id]
+  data.frame(id, x, y = rbinom(n * TT, 1, plogis(a[id] + x)))
+}
+dp <- sim_panel()
+c(dummies = unname(coef(feglm(y ~ x | id, dp, family = binomial("logit")))),
+  conditional = unname(coef(clogit(y ~ x + strata(id), dp))))      # truth: 1
+```
+
+# In-class problem 3: incidental parameters
+
+**(a)** Repeat with `TT = 3` over 100 draws. How biased is the logit with dummies?
+**(b)** Fit the LPM with customer fixed effects, `feols(y ~ x | id, dp)`. What is it estimating, and how
+would you check it against the truth? (Hint: compute the true average effect of $x$ on the probability.)
+
+```{r problem3}
+# your code here
+```
+
+# Part 3: Sample selection
+
+## Reproduce: where the chain opens stores
+
+```{r}
+sim_sites <- function(n = 3000, rho = 0.6, sig = 1.5, delay_on_sales = 0) {
+  income <- rnorm(n); delay <- rnorm(n)
+  z1 <- rnorm(n); z2 <- rnorm(n)
+  u <- z1; e <- sig * (rho * z1 + sqrt(1 - rho^2) * z2)
+  open <- as.integer(-0.3 + 0.6 * income - 0.8 * delay + u > 0)
+  sales <- 5 + 1.0 * income + delay_on_sales * delay + e
+  data.frame(income, delay, open, sales = ifelse(open == 1, sales, NA))
+}
+d3 <- sim_sites()
+mean(d3$open)
+```
+
+OLS on the open stores, and the two Heckman steps by hand:
+
+```{r}
+ols_open <- feols(sales ~ income, d3[d3$open == 1, ])
+pr <- feglm(open ~ income + delay, d3, family = binomial("probit"))
+z <- predict(pr, type = "link"); d3$imr <- dnorm(z) / pnorm(z)
+step2 <- feols(sales ~ income + imr, d3[d3$open == 1, ])
+etable(ols_open, step2)                         # truth: income = 1.0, imr coef = rho * sigma = 0.9
+```
+
+The same with corrected standard errors, and by FIML:
+
+```{r}
+two <- heckit(open ~ income + delay, sales ~ income, d3)
+ml  <- selection(open ~ income + delay, sales ~ income, d3, method = "ml")
+summary(two)$estimate[two$param$index$betaO, ]
+coef(ml)[c("rho", "sigma")]
+```
+
+Without the exclusion restriction:
+
+```{r}
+noex <- heckit(open ~ income, sales ~ income, d3)
+summary(noex)$estimate[noex$param$index$betaO, ]
+cor(d3$imr[d3$open == 1], d3$income[d3$open == 1])          # with the exclusion
+z0 <- predict(glm(open ~ income, binomial("probit"), d3), type = "link")
+cor((dnorm(z0) / pnorm(z0))[d3$open == 1], d3$income[d3$open == 1])   # without it
+```
+
+# In-class problem 4: when does Heckman help, and when does it hurt?
+
+**(a)** Vary `rho` over $-0.6, -0.3, 0, 0.3, 0.6$. For each, compare OLS on open stores with the two-step
+estimate. When does OLS overstate the income effect? Explain with the sign of the omitted $\rho\sigma\lambda$ term.
+**(b)** Let permit delay lower sales once open: `delay_on_sales = -0.3`. The exclusion restriction is now false.
+Run 200 draws and report the bias of the two-step (with delay excluded) and of OLS on open stores. Which would you
+rather report?
+**(c)** One sentence each: what would a skeptical referee ask about permit delay as an exclusion restriction in a
+real version of this study?
+
+```{r problem4}
+# your code here
+```

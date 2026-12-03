@@ -7,37 +7,67 @@
 \author{Chris Conlon \\NYU Stern}
 \date{Fall 2026}
 
+% Rebuilt Dec 2026 around a simulated store-opening example (selection_sims.R).
+% Roy model / Borjas (1987) frames moved to the appendix. Workbook: inclass_session12.Rmd (Part 3).
+
 
 \begin{document}
 
 \frame{\titlepage}
 
 
-\begin{frame}{Motivation: Sample Selection Bias}
+\begin{frame}{Outcomes you only see for a selected sample}
 \begin{itemize}
-    \item OLS on a selected sample is fine if selection depends only on $x_i$; not if it depends on unobservables.
-    \item In many cases, we only observe the outcome variable $y_i$ for a selected subset of individuals.
-    \item Example: Wages are only observed for those who work.
-    \begin{align*}
-    y_i \text{ (the wage) observed only if } s_i = 1
-    \end{align*}
-    \item If the decision to work is correlated with unobservables affecting wages, OLS is biased.
+	\item Sales are observed only at sites where the chain \alert{opened a store}.
+	\item Deal premiums only for acquisitions that \alert{completed}; IPO returns only for firms that \alert{went public}.
+	\item Forecast accuracy only for firms that \alert{chose to issue guidance}; ratings only from customers who \alert{chose to review}.
+	\item Interest rates only on loans that were \alert{approved} (Assignment 7).
+\end{itemize}
+\medskip
+\begin{itemize}
+	\item Selection on \alert{observables} is harmless: if the chain opens wherever income is high, a regression
+	of sales on income among open stores is still fine (it is just a regression on a subpopulation of $x$).
+	\item Selection on \alert{unobservables} is not: if the chain opens where it expects strong demand \emph{that we do
+	not see}, open stores have unusually good errors, and how good depends on $x$.
+	\medskip
+	\item This deck: what the bias looks like, Heckman's (1979) fix, and why the fix is only as good as its
+	exclusion restriction.
 \end{itemize}
 \end{frame}
-%------------------------------------------------
+
+
+\begin{frame}{Running example: where does the chain open stores?}
+\begin{itemize}
+	\item A retail chain screens $3{,}000$ candidate sites and opens at about $41\%$ of them.
+	\medskip
+	\item Selection: open if $\ -0.3 + 0.6\,\text{income} - 0.8\,\text{permit delay} + u > 0$.
+	\begin{itemize}
+		\item $u$: the scout's private read on local demand (foot traffic, competitors' weakness).
+		\item Permit delay (months to a building permit, standardized) makes opening costlier but, once open, does not change sales.
+	\end{itemize}
+	\medskip
+	\item Outcome: weekly sales ($\$10$k) $= 5 + \alert{1.0}\,\text{income} + \varepsilon$, observed only if open.
+	\medskip
+	\item $(\varepsilon, u)$ bivariate normal, $\text{sd}(\varepsilon) = 1.5$, $\text{corr}(\varepsilon, u) = \rho = 0.6$:
+	the scout's private read is informative about sales.
+	\medskip
+	\item Question: how much do sales rise with local income, for a store at a \emph{randomly chosen} candidate
+	site? (The number you want for deciding where to open next.)
+\end{itemize}
+\end{frame}
+
 
 \begin{frame}{Model Setup}
 \begin{block}{Outcome Equation (latent)}
 \begin{align*}
-y_i^* &= x_i'\beta + \varepsilon_i, \\
-\varepsilon_i &\sim N(0, \sigma^2)
+y_i^* &= x_i'\beta + \varepsilon_i, \qquad \varepsilon_i \sim N(0, \sigma^2)
 \end{align*}
 \end{block}
 
 \begin{block}{Selection Equation}
 \begin{align*}
-s_i^* &= z_i'\gamma + u_i, \\
-s_i &= 1[s_i^* > 0]\\
+s_i^* &= z_i'\gamma + u_i, \qquad
+s_i = 1[s_i^* > 0], \qquad y_i = y_i^* \text{ observed only if } s_i = 1\\
 \begin{pmatrix} \varepsilon_i \\ u_i \end{pmatrix}
 &\sim N \left(
 \begin{pmatrix} 0 \\ 0 \end{pmatrix},
@@ -48,62 +78,99 @@ s_i &= 1[s_i^* > 0]\\
 \right)
 \end{align*}
 \end{block}
+\begin{itemize}
+	\item The selection equation is a probit (deck b): its scale is normalized, $\Var(u) = 1$.
+	\item $z_i$ contains $x_i$ and, ideally, something more (permit delay).
+\end{itemize}
 \end{frame}
-%------------------------------------------------
+
 
 \begin{frame}{Conditional Expectation and Bias}
 We only observe $y_i$ when $s_i = 1$. Then:
 \begin{align*}
 \E[y_i \mid x_i, z_i, s_i=1]
-    &= x_i'\beta + \E[\varepsilon_i \mid u_i > -z_i'\gamma] \\
-    &= x_i'\beta + \rho \sigma \lambda(z_i'\gamma)
+    &= x_i'\beta + \E[\varepsilon_i \mid u_i > -z_i'\gamma]
+    = x_i'\beta + \rho \sigma\, \lambda(z_i'\gamma),
+\qquad
+\lambda(c) = \frac{\phi(c)}{\Phi(c)} .
 \end{align*}
-where
-\begin{align*}
-\lambda(z_i'\gamma)
-    &= \frac{\phi(z_i'\gamma)}{\Phi(z_i'\gamma)}.
-\end{align*}
-
-So OLS of $y_i$ on $x_i$ in the selected sample omits the regressor $\lambda(z_i'\gamma)$.
+\begin{itemize}
+	\item $\lambda(\cdot)$ is the \alert{inverse Mills ratio}: $\E[u \mid u > -c]$ for a standard normal $u$. It is
+	large when $c$ is low (a site that only opened because $u$ was big) and goes to $0$ as $c$ grows (a site that
+	would open anyway).
+	\item OLS on the selected sample \alert{omits the regressor} $\rho\sigma\lambda(z_i'\gamma)$. Omitted variable bias, Session 2.
+	\item Sign: high-income sites open almost regardless of $u$, so their $\lambda$ is small; low-income sites open only on a
+	strong private signal, so their $\lambda$ is large. The omitted term falls with income: with $\rho > 0$, OLS on
+	open stores \alert{understates} the income effect.
+	\item $\rho = 0$: no bias, whatever the selection rule. Selection on observables only.
+\end{itemize}
 \end{frame}
-%------------------------------------------------
+
 
 \begin{frame}{Heckman Two-Step Estimator}
 \begin{enumerate}
-    \item \textbf{Step 1: Selection Equation (Probit)}
+    \item \textbf{Step 1: Selection Equation (Probit)} on all candidate sites
     \begin{align*}
-    s_i &= 1[z_i'\gamma + u_i > 0].
+    s_i &= 1[z_i'\gamma + u_i > 0], \qquad
+    \hat{\lambda}_i = \frac{\phi(z_i'\hat{\gamma})}{\Phi(z_i'\hat{\gamma})}.
     \end{align*}
-    Estimate $\hat{\gamma}$ via probit, compute
+    \item \textbf{Step 2: Outcome Equation (Corrected OLS)}, open stores only
     \begin{align*}
-    \hat{\lambda}_i &= \frac{\phi(z_i'\hat{\gamma})}{\Phi(z_i'\hat{\gamma})}.
-    \end{align*}
-    \item \textbf{Step 2: Outcome Equation (Corrected OLS)}, using only observations with $s_i=1$
-    \begin{align*}
-    y_i &= x_i'\beta + \rho\sigma \hat{\lambda}_i + \nu_i.
+    y_i &= x_i'\beta + \underbrace{\rho\sigma}_{\beta_\lambda} \hat{\lambda}_i + \nu_i.
     \end{align*}
 \end{enumerate}
-
-If $\rho \neq 0$, selection bias exists.\\
-\vspace{0.2cm}
-Note: standard errors must be corrected for the generated regressor $\hat{\lambda}_i$ and the built-in heteroskedasticity.
-\end{frame}
-
-
-\begin{frame}{Interpretation and Identification}
 \begin{itemize}
-    \item $\rho$ measures the correlation between the unobservables in the selection and outcome equations.
-    \begin{itemize}
-        \item If $\rho \neq 0$, selection bias exists.
-        \item If $\rho = 0$, OLS on observed $y_i$ is consistent.
-    \end{itemize}
-    \item Identification relies on nonlinearity of $\lambda(z_i'\gamma)$, but it's better to have an \textbf{exclusion restriction}:
-    \[
-    \text{Some variables in } z_i \text{ not in } x_i.
-    \]
+	\item A $t$-test of $\beta_\lambda = 0$ is a test for selection on unobservables.
+	\item Standard errors must be corrected for the generated regressor $\hat{\lambda}_i$ and the built-in
+	heteroskedasticity. \texttt{sampleSelection::heckit} does this; a hand-rolled \texttt{lm} does not.
+	\item This is a \alert{control function}: model the part of the error that selection makes predictable, and include it.
+	Same logic as the control-function version of 2SLS (Session 6).
 \end{itemize}
 \end{frame}
-%------------------------------------------------
+
+
+\begin{frame}{Identification: the exclusion restriction}
+\begin{itemize}
+	\item Without an excluded variable ($z_i = x_i$), $\beta$ and $\beta_\lambda$ are separated only because
+	$\lambda(x_i'\gamma)$ is a \emph{nonlinear} function of $x_i$.
+	\item With one ($z_i$ includes permit delay, which shifts opening but not sales), $\hat\lambda_i$ varies across sites with
+	the same income. That variation identifies $\beta_\lambda$, exactly like an instrument.
+	\medskip
+	\item What makes a good one in business settings: a cost or friction that hits the \emph{decision} but not the
+	\emph{outcome}. Permit or zoning delays; distance to the nearest distribution center; a loan officer's leniency
+	(A7); a regulatory threshold that forces some firms to disclose.
+	\item It must be argued, like any IV exclusion. ``It was significant in the probit'' is not an argument.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Without an exclusion, $\hat\lambda$ is almost a linear function of $x$}
+\begin{center}
+\includegraphics[width=.6\textwidth]{fig_sel_imr.pdf}
+\end{center}
+\vspace{-.3cm}
+{\small Over the range where the open stores' selection indexes lie, the inverse Mills ratio is close to a straight line
+($R^2 = 0.99$). Without an excluded variable, $\hat\lambda_i$ is then nearly collinear with income
+(correlation $-0.995$ among open stores): the second step cannot tell the income effect apart from the selection
+correction. Identification ``by functional form'' is identification by the curvature in this picture.}
+\end{frame}
+
+
+\begin{frame}{Estimates on the simulated sites}
+\begin{center}
+\footnotesize
+\input{tab_sel_one.tex}
+\end{center}
+\medskip
+\begin{itemize}
+	\item OLS on open stores understates the income effect, as the sign argument said.
+	\item Heckman with permit delay excluded recovers it, with a standard error close to the infeasible regression's.
+	\item Heckman without the exclusion overshoots (1.35), with a standard error ten times larger and $\hat\rho = 0.89$:
+	the collinearity from the previous slide.
+	\item FIML (next slide) and the two-step agree when the model is right; FIML is a little more efficient.
+\end{itemize}
+\end{frame}
+
 
 \begin{frame}{Full Information Maximum Likelihood (FIML)}
 Joint likelihood for observed data:
@@ -113,133 +180,126 @@ Joint likelihood for observed data:
 \]
 Assuming joint normality:
 \[
-\log \mathcal{L} = \sum_{s_i=1} \log \left[ 
+\log \mathcal{L} = \sum_{s_i=1} \log \left[
 \frac{1}{\sigma} \phi\left( \frac{y_i - x_i'\beta}{\sigma} \right)
 \Phi\left( \frac{z_i'\gamma + \rho (y_i - x_i'\beta)/\sigma}{\sqrt{1-\rho^2}} \right)
 \right]
 + \sum_{s_i=0} \log \left[ 1 - \Phi(z_i'\gamma) \right]
 \]
-Estimated via MLE; asymptotically efficient.
-\end{frame}
-%------------------------------------------------
-
-%------------------------------------------------
-
-\begin{frame}[fragile]{Empirical Example in \texttt{R}}
-\begin{lstlisting}
-n <- 2000
-
-# regressors
-educ  <- rnorm(n, 12, 2)
-exper <- rnorm(n, 10, 5)
-
-# create correlated errors (epsilon for wage, u for selection) with rho != 0
-rho <- 0.6                   # correlation between wage error and selection error
-sigma_eps <- 1
-Sigma <- matrix(c(sigma_eps^2, rho*sigma_eps,
-                  rho*sigma_eps, 1), nrow = 2)
-errors <- mvrnorm(n, mu = c(0,0), Sigma = Sigma)
-eps <- errors[,1]   # wage disturbances
-u   <- errors[,2]   # selection disturbances
-
-# ---------------------------
-# Variant A: NO exclusion restriction
-# selection and outcome share same regressors
-# ---------------------------
-s_star_A <- 0.5 + 0.3*educ - 0.2*exper + u
-select_A <- as.integer(s_star_A > 0)
-
-wage_star <- 2 + 0.10*educ + 0.05*exper + eps
-wage_A <- ifelse(select_A==1, wage_star, NA)
-
-ols_A  <- lm(wage_A ~ educ + exper)
-heck_A <- selection(select_A ~ educ + exper, wage_A ~ educ + exper, method = "ml")
-\end{lstlisting}
-\end{frame}
-
-\begin{frame}[fragile]{Empirical Example in \texttt{R}: Heckman Results}
-\begin{lstlisting}
-Tobit 2 model (sample selection model)
-Maximum Likelihood estimation
-Newton-Raphson maximisation, 3 iterations
-Return code 8: successive function values within relative tolerance limit (reltol)
-Log-Likelihood: -2940.355 
-2000 observations (173 censored and 1827 observed)
-8 free parameters (df = 1992)
-Probit selection equation:
-            Estimate Std. Error t value Pr(>|t|)    
-(Intercept)  0.19856    0.30870   0.643     0.52    
-educ         0.35155    0.03057  11.501   <2e-16 ***
-exper       -0.21976    0.01460 -15.055   <2e-16 ***
-Outcome equation:
-            Estimate Std. Error t value Pr(>|t|)    
-(Intercept) 1.956873   0.153297  12.765  < 2e-16 ***
-educ        0.095521   0.012536   7.619 3.91e-14 ***
-exper       0.057020   0.005744   9.927  < 2e-16 ***
-   Error terms:
-      Estimate Std. Error t value Pr(>|t|)    
-sigma  1.01697    0.01851  54.935  < 2e-16 ***
-rho    0.54797    0.09150   5.989  2.5e-09 ***
----
-Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-\end{lstlisting}
-\end{frame}
-
-\begin{frame}[fragile]{Empirical Example in \texttt{R}: Add Exclusion Restriction}
-Add excluded variable \alert{kids} to \alert{selection equation}:
-\begin{lstlisting}
-kids <- rbinom(n, 1, 0.3)   # 0/1 indicator: has young children
-
-s_star_B <- 0.5 + 0.3*educ - 0.2*exper - 0.8*kids + u   # kids reduces labor supply
-select_B <- as.integer(s_star_B > 0)
-
-wage_B <- ifelse(select_B==1, wage_star, NA)
-
-ols_B  <- lm(wage_B ~ educ + exper)
-heck_B <- selection(select_B ~ educ + exper + kids, wage_B ~ educ + exper, method = "ml")
-\end{lstlisting}
+\begin{itemize}
+	\item Unopened sites contribute a probit probability; open stores a density for sales times the probability
+	of opening \emph{given} that sales draw. Same ``probability for what you didn't see, density for what you did''
+	structure as the Tobit (Session 13).
+	\item Efficient if the model is right; the two-step is more transparent and easier to diagnose.
+\end{itemize}
 \end{frame}
 
 
-\begin{frame}{OLS vs. Heckman Selection Model}
+\begin{frame}{When normality fails}
+Both versions lean on the bivariate normal. Repeat the experiment $300$ times, with normal errors and with skewed
+errors (same correlation):
 \begin{center}
-\begin{tabular}{@{\extracolsep{5pt}}lccc} 
-\toprule
- & OLS (sample B) & Heckman, no excl.\ (A) & Heckman, excl.\ (B) \\ 
-\midrule
- educ & 0.071$^{***}$ (0.012) & 0.096$^{***}$ (0.013) & 0.100$^{***}$ (0.013) \\ 
-  exper & 0.078$^{***}$ (0.005) & 0.057$^{***}$ (0.006) & 0.057$^{***}$ (0.006) \\ 
-  Constant & 2.154$^{***}$ (0.150) & 1.957$^{***}$ (0.153) & 1.898$^{***}$ (0.156) \\ 
-\midrule
-Observations & 1,754 & 2,000 & 2,000 \\ 
-R$^{2}$ & 0.138 &  &  \\ 
-Adjusted R$^{2}$ & 0.137 &  &  \\ 
-Log Likelihood &  & $-$2,940.355 & $-$2,903.073 \\ 
-$\rho$ &  & 0.548$^{***}$  (0.091) & 0.647$^{***}$  (0.068) \\ 
-\bottomrule 
-\textit{Note:}  & \multicolumn{3}{r}{A: selection on educ, exper; B: adds kids. $^{*}$p$<$0.1; $^{**}$p$<$0.05; $^{***}$p$<$0.01} \\
-\end{tabular} 
+\footnotesize
+\input{tab_sel_mc.tex}
 \end{center}
+\begin{itemize}
+	\item With the exclusion, Heckman stays close to the truth even when normality fails: the excluded variable,
+	not the shape of $\lambda$, is doing the work.
+	\item Without it, the estimator is imprecise when the model is right and biased when it is not, and it can be
+	worse than the OLS it was meant to fix.
+\end{itemize}
 \end{frame}
 
+
+\begin{frame}{How Heckman gets misused}
+\begin{itemize}
+	\item Lennox, Francis and Wang (2012, \emph{TAR}) survey 75 accounting papers; Wolfolds and Siegel (2019, \emph{SMJ}) survey
+	165 strategy papers. Common findings:
+	\begin{itemize}
+		\item Most have no credible exclusion restriction, so the results come from functional form. Small changes in
+		specification can move the estimates almost anywhere.
+		\item The inverse Mills ratio is added ``to control for endogeneity'' of a \emph{treatment} (Big~4 auditor,
+		acquisition, entry mode) rather than for sample selection.
+	\end{itemize}
+	\medskip
+	\item Sample selection is about \alert{who is in the data}. Endogeneity of a binary treatment $D_i$ observed for
+	everyone is a different model (a treatment-effects or control-function model). It needs an instrument for $D_i$ for the
+	same reason 2SLS does (Sessions 6--7). A probit of $D_i$ with no excluded variable is not an instrument.
+	\medskip
+	\item Checklist: name the excluded variable and argue it; report the first step; report how collinear
+	$\hat\lambda$ is with $x$; show OLS next to Heckman; if there is no exclusion, say the result rests on normality.
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}[fragile]{In practice}
+\begin{lstlisting}
+library(sampleSelection)
+two <- heckit(open ~ income + delay, sales ~ income, data = d)                    # two-step, corrected SEs
+ml  <- selection(open ~ income + delay, sales ~ income, data = d, method = "ml")  # FIML
+summary(two)      # probit, outcome equation, then rho, sigma, and the IMR coefficient
+\end{lstlisting}
+\begin{lstlisting}
+# the two steps by hand: same point estimates, wrong (uncorrected) standard errors
+pr <- feglm(open ~ income + delay, d, family = binomial("probit"))
+z  <- predict(pr, type = "link");  d$imr <- dnorm(z) / pnorm(z)
+feols(sales ~ income + imr, d[d$open == 1, ])
+\end{lstlisting}
+\begin{itemize}
+	\item \texttt{sales} is \texttt{NA} for unopened sites; \texttt{heckit} uses the selection equation to know who is missing.
+	\item Python has no maintained Heckman package. Do the two steps with \texttt{statsmodels} and bootstrap both
+	steps together for standard errors.
+\end{itemize}
+\end{frame}
 
 
 \begin{frame}{Extensions and Applications}
 \begin{itemize}
     \item \textbf{Extensions:}
     \begin{itemize}
-        \item Multinomial or dynamic selection.
-        \item Semiparametric or nonparametric corrections.
-        \item Panel data with selection.
+        \item Semiparametric corrections: replace $\lambda$ with a flexible function of the selection probability
+        (Ahn and Powell 1993; Das, Newey and Vella 2003). Still needs an exclusion restriction.
+        \item Bounds when you have none (Lee 2009): trim the selected sample to bound the effect.
+        \item Panel data with selection; multinomial selection (which of several formats a store opens as).
     \end{itemize}
     \item \textbf{Applications:}
     \begin{itemize}
-        \item Wage equations (Heckman 1979)
-        \item Labor force participation
-        \item Credit approval models
-        \item Censored health outcomes
+        \item Wage equations (Heckman 1979): the original, wages seen only for workers.
+        \item Credit: rates and defaults seen only for approved loans.
+        \item Disclosure: outcomes seen only for firms that choose to disclose.
+        \item Retail and franchising: performance seen only where units opened.
     \end{itemize}
 \end{itemize}
+\end{frame}
+
+
+\begin{frame}{Takeaway}
+\begin{itemize}
+	\item Selection on unobservables turns a regression on the selected sample into one with an omitted variable,
+	the inverse Mills ratio, and you can usually sign the bias.
+	\item Heckman's two-step adds that variable back. It is a control function, and like IV it is only as good as
+	the excluded variable behind it.
+	\item With an exclusion: transparent, fairly robust to non-normality. Without one: identification by the curvature
+	of $\lambda$, collinear, fragile, sometimes worse than OLS.
+	\item Sample selection (who is in the data) is not treatment endogeneity (who got the treatment).
+	\item R: \texttt{sampleSelection} (\href{https://cran.r-project.org/web/packages/sampleSelection/vignettes/selection.pdf}{vignette}).
+\end{itemize}
+\end{frame}
+
+
+\begin{frame}{Workbook time}
+\texttt{Fall/L6 - Maximum Likelihood/inclass\_session12.Rmd}, Part 3:
+\begin{enumerate}
+	\item Reproduce the table: OLS on open stores, the two steps by hand, \texttt{heckit}, and FIML.
+	\item Vary $\rho$ from $-0.6$ to $0.6$. When does OLS overstate the income effect, and why?
+	\item Let permit delay also lower sales a little (the exclusion fails). How fast does Heckman go wrong?
+\end{enumerate}
+\end{frame}
+
+
+\appendix
+\begin{frame}[standout]
+Appendix: selection on gains, the Roy model
 \end{frame}
 
 \begin{frame}
@@ -373,20 +433,5 @@ The missing (fourth) case:
 \end{itemize}
 \end{frame}
 
-
-\begin{frame}{Takeaway}
-What can we learn here?
-\begin{itemize}
-\item Heckman won a Nobel Prize for his work on selection...
-\item You need to know what an \alert{inverse Mills ratio} is
-\item But today it is hard to get away with strong parametric assumptions (bivariate normal) on error terms.
-\item Doing MLE with a fully normal model is not a terrible place to start sometimes
-\begin{itemize}
-\item Sometimes helpful to know how bad the selection problem might be.
-\item But you probably need \alert{exclusion restrictions}!
-\end{itemize}
-\item R package is \texttt{sampleSelection} and see \url{https://rpubs.com/hacamvan/316839} and \url{https://cran.r-project.org/web/packages/sampleSelection/vignettes/selection.pdf}.
-\end{itemize}
-\end{frame}
 
 \end{document}
